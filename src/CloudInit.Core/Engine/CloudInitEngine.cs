@@ -249,7 +249,11 @@ public sealed class CloudInitEngine
 
         WriteScripts(Paths.InstanceVendorScriptsDir(data.InstanceId), vendor.Scripts, clean: true);
         WriteScripts(Paths.InstanceScriptsDir(data.InstanceId), user.Scripts.Where(s => s.Frequency == ScriptFrequency.PerInstance), clean: true);
-        WriteScripts(Paths.PerBootScripts, user.Scripts.Where(s => s.Frequency == ScriptFrequency.PerBoot), clean: false);
+        // Only this directory belongs to the datasource. Leave local per-boot drop-ins alone.
+        var perBoot = Paths.InstancePerBootScriptsDir(data.InstanceId);
+        if (Directory.Exists(perBoot))
+            foreach (var old in Directory.GetFiles(perBoot)) File.Delete(old);
+        WriteScripts(perBoot, user.Scripts.Where(s => s.Frequency == ScriptFrequency.PerBoot), clean: false);
         WriteScripts(Paths.PerOnceScripts, user.Scripts.Where(s => s.Frequency == ScriptFrequency.PerOnce), clean: false);
 
         var ctx = NewContext(cfg, data);

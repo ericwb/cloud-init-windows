@@ -44,6 +44,7 @@ public sealed class CloudPaths
     public string InstanceSemDir(string id) => Path.Combine(InstanceDir(id), "sem");
     public string InstanceScriptsDir(string id) => Path.Combine(InstanceDir(id), "scripts");
     public string InstanceVendorScriptsDir(string id) => Path.Combine(InstanceDir(id), "scripts", "vendor");
+    public string InstancePerBootScriptsDir(string id) => Path.Combine(InstanceDir(id), "per-boot");
     public string InstanceBootHooksDir(string id) => Path.Combine(InstanceDir(id), "boothooks");
     public string InstanceCloudConfig(string id) => Path.Combine(InstanceDir(id), "cloud-config.json");
 

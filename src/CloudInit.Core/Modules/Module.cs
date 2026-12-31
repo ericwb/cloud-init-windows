@@ -190,12 +190,12 @@ public static class ScriptRunner
         return r.ExitCode;
     }
 
-    /// <summary>Runs every file in a directory in name order. Throws if any failed.</summary>
-    public static void RunDirectory(ModuleContext ctx, string dir)
+    /// <summary>Runs scripts from all supplied directories in name order. Throws if any failed.</summary>
+    public static void RunDirectory(ModuleContext ctx, params string[] dirs)
     {
-        if (!Directory.Exists(dir)) return;
+        var files = dirs.Where(Directory.Exists).SelectMany(dir => Directory.GetFiles(dir));
         var failed = new List<string>();
-        foreach (var file in Directory.GetFiles(dir).OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))
+        foreach (var file in files.OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))
         {
             var code = RunFile(ctx, file);
             if (code is not (0 or null)) failed.Add($"{Path.GetFileName(file)} (exit {code})");

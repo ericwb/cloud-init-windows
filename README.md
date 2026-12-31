@@ -146,10 +146,14 @@ directory is restricted to administrators and SYSTEM because it holds user-data.
 | `cloud.cfg`, `cloud.cfg.d\*.cfg` | System configuration, merged under vendor-data and user-data |
 | `seed\nocloud\` | NoCloud seed files |
 | `scripts\per-boot`, `per-instance`, `per-once` | Drop-in scripts |
-| `instances\<id>\` | Merged config, user scripts and run-once markers for an instance |
+| `instances\<id>\` | Merged config, user scripts (including generated per-boot scripts) and run-once markers for an instance |
 | `data\status.json`, `result.json`, `instance-data.json` | Status and instance data |
 | `log\cloud-init.log`, `cloud-init-output.log` | Agent log and script output |
 | `cloud-init.disabled` | Create this file to switch the agent off |
+
+On upgrade, check `scripts\per-boot` for scripts left by earlier user-data.
+Move obsolete scripts out of this directory before booting a reused image.
+Earlier builds mixed them with local drop-ins, so the agent cannot safely remove them automatically.
 
 ## Commands
 
