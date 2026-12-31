@@ -1,0 +1,64 @@
+#cloud-config
+# A tour of what cloud-init for Windows understands. Check a file with:
+#   cloud-init schema --config-file user-data.yaml
+
+hostname: web01
+fqdn: web01.corp.example.com
+timezone: Europe/Berlin
+locale: en_US.UTF-8
+
+ntp:
+  servers: [time1.corp.example.com, time2.corp.example.com]
+
+users:
+  - default                       # the "Admin" account from cloud.cfg
+  - name: deploy
+    gecos: Deployment account
+    groups: [Administrators]
+    plain_text_passwd: Chang3-me-please!
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexamplekeyexamplekeyexamplekeyexample deploy@laptop
+
+chpasswd:
+  expire: false                   # true forces a change at next logon, which blocks RDP with NLA
+
+ssh:
+  install_server: true            # Windows extension: install the OpenSSH Server capability
+ssh_pwauth: false
+ssh_authorized_keys:              # for the default user
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexamplekeyexamplekeyexamplekeyexample admin@laptop
+
+write_files:
+  - path: C:\ProgramData\app\config.json
+    content: |
+      {"environment": "production"}
+  - path: C:\ProgramData\app\license.bin
+    encoding: b64
+    content: AAECAwQ=
+
+growpart:
+  devices: ['/']                  # "/" is the system drive
+
+disk_setup:
+  disk1:
+    table_type: gpt
+    layout: true
+fs_setup:
+  - device: disk1
+    filesystem: ntfs
+    label: data
+mounts:
+  - [LABEL=data, 'D:']
+
+packages:
+  - git
+  - [7zip, 24.9.0]
+
+bootcmd:
+  - echo starting >> C:\ProgramData\app\boot.log
+
+runcmd:
+  - powershell -NoProfile -Command "Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'"
+  - [reg, add, 'HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server', /v, fDenyTSConnections, /t, REG_DWORD, /d, '0', /f]
+
+final_message: "cloud-init finished at $timestamp using $datasource"

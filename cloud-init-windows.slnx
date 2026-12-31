@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CloudInit.Cli/CloudInit.Cli.csproj" />
+    <Project Path="src/CloudInit.Core/CloudInit.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CloudInit.Tests/CloudInit.Tests.csproj" />
+  </Folder>
+</Solution>
