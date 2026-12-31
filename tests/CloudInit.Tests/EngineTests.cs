@@ -125,6 +125,23 @@ public class EngineTests : IDisposable
     }
 
     [Fact]
+    public void Failed_network_setup_retries_until_it_succeeds()
+    {
+        _env.Seed("#cloud-config\npreserve_hostname: true\n");
+        File.WriteAllText(Path.Combine(_env.Paths.SeedDir, "nocloud", "network-config"),
+            "version: 2\nethernets:\n  nic0:\n    addresses: [10.0.0.9/24]\n");
+        _env.Os.FailNetwork = true;
+        Assert.Contains("network setup failed", _env.Engine.RunStage(Stage.Local).Errors);
+        Assert.Null(_env.Os.AppliedNetwork);
+
+        _env.Os.FailNetwork = false;
+        Assert.True(_env.Engine.RunStage(Stage.Local).Ok);
+        Assert.Equal("10.0.0.9/24", _env.Os.AppliedNetwork!.Interfaces.Single().Addresses.Single());
+        Assert.True(_env.Engine.RunStage(Stage.Local).Ok);
+        Assert.Equal(2, _env.Os.Calls.Count(c => c == "ApplyNetwork()"));
+    }
+
+    [Fact]
     public void System_config_can_disable_network_and_set_defaults()
     {
         _env.Seed("#cloud-config\npreserve_hostname: true\n");
