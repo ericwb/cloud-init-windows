@@ -109,7 +109,7 @@ public class ModuleTests : IDisposable
         Assert.Contains("127.0.0.1 localhost", text);
         Assert.Contains("127.0.0.1 web02.example.com web02", text);
         Assert.DoesNotContain("web01", text);
-        Assert.Single(text.Split('\n'), l => l == UpdateEtcHostsModule.Begin);
+        Assert.Single(text.Split('\n'), l => l.TrimEnd('\r') == UpdateEtcHostsModule.Begin);
         m.Run(_env.Context("manage_etc_hosts: false\nfqdn: web03.example.com"));
         Assert.DoesNotContain("web03", File.ReadAllText(_env.Os.HostsFilePath));
     }

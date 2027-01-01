@@ -43,7 +43,11 @@ public sealed class Logger : ILog, IDisposable
     public void Info(string m) => Write("INFO", m);
     public void Warn(string m) { lock (_lock) Warnings.Add(m); Write("WARNING", m); }
     public void Error(string m) { lock (_lock) Errors.Add(m); Write("ERROR", m); }
-    public void Dispose() => _file?.Dispose();
+    /// <summary>Closes the log file. Later messages still reach the console.</summary>
+    public void Dispose()
+    {
+        lock (_lock) { _file?.Dispose(); _file = null; }
+    }
 }
 
 public sealed class MemoryLog : ILog
