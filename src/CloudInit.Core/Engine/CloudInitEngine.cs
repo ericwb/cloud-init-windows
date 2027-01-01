@@ -130,10 +130,10 @@ public sealed class CloudInitEngine
         var sem = Path.Combine(Paths.InstanceSemDir(data.InstanceId), "apply_network");
         if (File.Exists(sem)) { _log.Debug("network config already applied for this instance"); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(sem)!);
-        File.WriteAllText(sem, DateTime.UtcNow.ToString("o"));
         try
         {
             _os.ApplyNetwork(state);
+            File.WriteAllText(sem, DateTime.UtcNow.ToString("o"));
             _log.Info($"applied network config to {state.Interfaces.Count} interface(s)");
         }
         catch (OsException e) { outcome.Errors.Add(e.Message); _log.Error(e.Message); }

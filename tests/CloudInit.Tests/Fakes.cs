@@ -129,7 +129,13 @@ public sealed class FakeOs : IOperatingSystem
     public void MountVolume(VolumeRef volume, string mountPoint) => Log($"MountVolume({volume},{mountPoint})");
     public void SetPageFile(string path, long initialMb, long maximumMb) => Log($"SetPageFile({initialMb},{maximumMb})");
 
-    public void ApplyNetwork(NetworkState state) { Log("ApplyNetwork()"); AppliedNetwork = state; }
+    public bool FailNetwork { get; set; }
+    public void ApplyNetwork(NetworkState state)
+    {
+        Log("ApplyNetwork()");
+        if (FailNetwork) throw new OsException("network setup failed");
+        AppliedNetwork = state;
+    }
     public void SetDns(IReadOnlyList<string> ns, IReadOnlyList<string> search) => Log($"SetDns({string.Join(',', ns)};{string.Join(',', search)})");
 
     public void Shutdown(PowerAction action, int delaySeconds, string? message) => Log($"Shutdown({action},{delaySeconds})");
