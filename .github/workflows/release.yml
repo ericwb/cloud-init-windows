@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  # Manual runs: with a tag, rebuild that tag and upload to its existing
+  # release; without one, build and package main as a dry run (no upload).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to rebuild and upload to (e.g. v0.1.0). Leave empty for a dry run."
+        required: false
+        default: ""
+
+# The builds only read the repository. The upload job below is the only one
+# that may write to the release.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  # Both architectures are cross-compiled on Linux by build.sh, which also runs
+  # the tests: a tag can be on a commit CI never saw.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG || github.ref }}
+
+      - name: Set version from tag
+        if: env.TAG != ''
+        run: |
+          VER="${TAG#v}"
+          if ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not a semver version like v1.2.3"
+            exit 1
+          fi
+          export VER
+          # The version is in two places: the executable's file properties and
+          # what `cloud-init version` prints.
+          perl -pi -e 's/<Version>[^<]*</<Version>$ENV{VER}</' src/CloudInit.Cli/CloudInit.Cli.csproj
+          perl -pi -e 's/(const string Value = )"[^"]*"/$1"$ENV{VER}"/ if /class CloudInitVersion/ .. /^}/' \
+            src/CloudInit.Core/Modules/ExecModules.cs
+          grep -F "<Version>$VER<" src/CloudInit.Cli/CloudInit.Cli.csproj
+          grep -F "const string Value = \"$VER\"" src/CloudInit.Core/Modules/ExecModules.cs
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Test and build
+        run: ./build.sh
+
+      - name: Package
+        run: |
+          mkdir packages
+          for rid in win-x64 win-arm64; do
+            name="cloud-init-windows-${TAG:-$(git rev-parse --short HEAD)}-$rid"
+            mv "dist/$rid" "dist/$name"
+            cp README.md "dist/$name/"
+            cp examples/user-data.yaml "dist/$name/user-data.example.yaml"
+            (cd dist && zip -qr "../packages/$name.zip" "$name")
+            (cd packages && shasum -a 256 "$name.zip" > "$name.zip.sha256")
+          done
+          ls -l packages
+
+      - name: Keep as workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloud-init-windows
+          path: packages/*
+          if-no-files-found: error
+
+  # Unpacks each zip and runs its executable on real Windows.
+  smoke:
+    name: smoke test (${{ matrix.rid }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: win-arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloud-init-windows
+          path: packages
+      - name: Smoke test
+        shell: bash
+        run: |
+          unzip -q packages/*-${{ matrix.rid }}.zip
+          cd cloud-init-windows-*-${{ matrix.rid }}
+          ls -l
+          ./cloud-init.exe schema --config-file user-data.example.yaml
+          got="$(./cloud-init.exe version | tr -d '\r')"
+          echo "$got"
+          if [ -n "$TAG" ] && [ "$got" != "cloud-init for Windows ${TAG#v}" ]; then
+            echo "::error::Expected 'cloud-init for Windows ${TAG#v}' from version"
+            exit 1
+          fi
+
+  # Runs only when there is a release to upload to, and only once both
+  # executables have run, so a release gets all of its files or none.
+  upload:
+    name: upload to release
+    needs: [build, smoke]
+    if: ${{ (github.event.release.tag_name || inputs.tag) != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloud-init-windows
+          path: dist
+
+      - name: Upload to release
+        run: |
+          ls -l dist
+          gh release upload "$TAG" dist/*.zip dist/*.zip.sha256 --clobber
