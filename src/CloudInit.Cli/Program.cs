@@ -108,6 +108,7 @@ public static class Program
                 return engine.RunAll().All(o => o.Ok) ? 0 : 1;
             case "clean":
                 var reboot = Flag("--reboot") || Flag("-r");
+                logger.Dispose(); // Windows cannot delete the log directory while the log is open
                 engine.Clean(Flag("--logs") || Flag("-l"), Flag("--seed") || Flag("-s"));
                 stdout.WriteLine("cloud-init state removed; the next boot runs as a first boot");
                 if (reboot) os.Shutdown(PowerAction.Reboot, 5, "cloud-init clean --reboot");

@@ -1,0 +1,3 @@
+# Windows checkouts would otherwise get CRLF, which breaks build.sh and changes
+# the multi-line strings in the C# sources and tests.
+* text=auto eol=lf
