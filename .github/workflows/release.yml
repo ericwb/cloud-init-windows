@@ -94,10 +94,12 @@ jobs:
         with:
           name: cloud-init-windows
           path: packages
+      - name: Unpack
+        shell: pwsh
+        run: Expand-Archive (Get-Item packages/*-${{ matrix.rid }}.zip) -DestinationPath .
       - name: Smoke test
         shell: bash
         run: |
-          unzip -q packages/*-${{ matrix.rid }}.zip
           cd cloud-init-windows-*-${{ matrix.rid }}
           ls -l
           ./cloud-init.exe schema --config-file user-data.example.yaml
