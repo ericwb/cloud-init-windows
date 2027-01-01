@@ -102,12 +102,33 @@ public class EngineTests : IDisposable
         Assert.Contains("SetLocale(ja-JP)", _env.Os.Calls);
         var ran = _env.Runner.Calls.Select(c => Path.GetFileName(c.Args.Last())).ToList();
         Assert.Equal(new[] { "part-002.cmd", "part-003.cmd", "part-001.ps1" }, ran);
-        Assert.True(File.Exists(Path.Combine(_env.Paths.PerBootScripts, "part-003.cmd")));
+        Assert.True(File.Exists(Path.Combine(_env.Paths.InstancePerBootScriptsDir("iid-1"), "part-003.cmd")));
 
         _env.Runner.Calls.Clear();
         Boot();
         // Second boot: the boothook and the per-boot script run again, the per-instance script does not.
         Assert.Equal(new[] { "part-002.cmd", "part-003.cmd" }, _env.Runner.Calls.Select(c => Path.GetFileName(c.Args.Last())));
+    }
+
+    [Fact]
+    public void Generated_per_boot_scripts_follow_the_current_instance_and_seed()
+    {
+        File.WriteAllText(Path.Combine(_env.Paths.PerBootScripts, "local.cmd"), "echo local");
+        const string config = "#cloud-config\npreserve_hostname: true\n";
+        const string scripts = "#cloud-config-archive\n- type: text/x-shellscript-per-boot\n  filename: remote.cmd\n  content: |\n    rem cmd\n    echo remote\n- |\n  #cloud-config\n  preserve_hostname: true\n";
+
+        void CheckBoot(string userData, string id, params string[] expected)
+        {
+            _env.Seed(userData, $"instance-id: {id}\n");
+            _env.Runner.Calls.Clear();
+            Assert.All(Boot(), stage => Assert.True(stage.Ok, string.Join("; ", stage.Errors)));
+            Assert.Equal(expected, _env.Runner.Calls.Select(c => Path.GetFileName(c.Args.Last())));
+        }
+
+        CheckBoot(scripts, "iid-1", "local.cmd", "remote.cmd");
+        CheckBoot(config, "iid-2", "local.cmd");
+        CheckBoot(scripts, "iid-2", "local.cmd", "remote.cmd");
+        CheckBoot(config, "iid-2", "local.cmd");
     }
 
     [Fact]

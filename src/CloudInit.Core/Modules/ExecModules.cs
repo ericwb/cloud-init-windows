@@ -48,16 +48,16 @@ public sealed class RunCmdModule : ModuleBase
 
 public sealed class ScriptsModule : ModuleBase
 {
-    readonly Func<ModuleContext, string> _dir;
-    public ScriptsModule(string name, Frequency frequency, Func<ModuleContext, string> dir)
+    readonly Func<ModuleContext, string>[] _dirs;
+    public ScriptsModule(string name, Frequency frequency, params Func<ModuleContext, string>[] dirs)
     {
         Name = name;
         Frequency = frequency;
-        _dir = dir;
+        _dirs = dirs;
     }
     public override string Name { get; }
     public override Frequency Frequency { get; }
-    public override void Run(ModuleContext ctx) => ScriptRunner.RunDirectory(ctx, _dir(ctx));
+    public override void Run(ModuleContext ctx) => ScriptRunner.RunDirectory(ctx, _dirs.Select(dir => dir(ctx)).ToArray());
 }
 
 /// <summary>packages, package_update, package_upgrade through Chocolatey or winget.</summary>
